@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "description": "Generic web SLAM positioning test page (8th Wall engine).",
-  "scripts": { "test": "node --test test/" },
+  "scripts": { "test": "node --test \"test/*.test.js\"" },
   "license": "MIT"
 }
+

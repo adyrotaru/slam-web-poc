@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<!-- This product includes the XR Engine software developed by Niantic Spatial, Inc. Copyright © 2026 Niantic Spatial, Inc. All rights reserved. License: https://github.com/8thwall/engine/blob/main/LICENSE -->
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>SLAM web PoC</title>
+  <script src="https://cdn.jsdelivr.net/npm/@8thwall/engine-binary@1.0.0/dist/xr.js" async crossorigin="anonymous" data-preload-chunks="slam"></script>
+  <style>
+    html, body { margin: 0; height: 100%; background: #000; color: #eee; font: 14px/1.35 system-ui, sans-serif; overflow: hidden; }
+    #camera { position: fixed; inset: 0; width: 100%; height: 100%; }
+    #hud { position: fixed; left: 0; right: 0; top: 0; padding: 8px; padding-top: max(8px, env(safe-area-inset-top)); background: rgba(0,0,0,.6); white-space: pre-line; font-family: ui-monospace, monospace; font-size: 13px; }
+    #panel { position: fixed; left: 0; right: 0; bottom: 0; padding: 8px; padding-bottom: max(8px, env(safe-area-inset-bottom)); background: rgba(0,0,0,.6); }
+    #map { width: 100%; height: 32vh; display: block; border-radius: 6px; }
+    #controls { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    button, select { font-size: 15px; padding: 10px 12px; border-radius: 6px; border: 0; background: #2a6; color: #fff; }
+    select { background: #333; }
+    #start { width: 100%; margin-top: 6px; font-size: 18px; }
+    #log { max-height: 14vh; overflow-y: auto; margin: 6px 0 0; padding-left: 18px; font-size: 12px; }
+    #credit { position: fixed; right: 6px; top: 64px; font-size: 10px; opacity: .7; }
+    #credit a { color: #ccc; }
+  </style>
+</head>
+<body>
+  <canvas id="camera"></canvas>
+  <div id="hud"><span id="stats">Apasă „Start” și permite accesul la cameră și senzori.</span></div>
+  <div id="credit">Powered by <a href="https://8thwall.org" target="_blank" rel="noopener">8th Wall</a> (Niantic Spatial)</div>
+  <div id="panel">
+    <canvas id="map"></canvas>
+    <button id="start">Start</button>
+    <div id="controls" hidden>
+      <button id="mark">Marchează P1</button>
+      <select id="point"></select>
+      <button id="return">Sunt înapoi</button>
+      <button id="rotate">Rotire 360°</button>
+      <button id="export">Export JSON</button>
+      <button id="clear" style="background:#844">Sesiune nouă</button>
+    </div>
+    <ul id="log"></ul>
+  </div>
+  <script type="module" src="src/app.js"></script>
+</body>
+</html>
