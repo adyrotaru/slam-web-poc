@@ -126,6 +126,7 @@ $('start').onclick = async () => {
   await requestMotionPermission();
   $('start').textContent = 'Se încarcă motorul…';
   const XR8 = await waitForXr8();
+  session.startedAt = Date.now();
   createXr8Adapter({
     XR8,
     canvas: $('camera'),
