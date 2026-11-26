@@ -17,6 +17,7 @@
     button, select { font-size: 15px; padding: 10px 12px; border-radius: 6px; border: 0; background: #2a6; color: #fff; }
     select { background: #333; }
     #start { width: 100%; margin-top: 6px; font-size: 18px; }
+    #device { width: 100%; box-sizing: border-box; margin-top: 6px; font-size: 15px; padding: 10px; border-radius: 6px; border: 0; }
     #log { max-height: 14vh; overflow-y: auto; margin: 6px 0 0; padding-left: 18px; font-size: 12px; }
     #credit { position: fixed; right: 6px; top: 64px; font-size: 10px; opacity: .7; }
     #credit a { color: #ccc; }
@@ -28,6 +29,7 @@
   <div id="credit">Powered by <a href="https://8thwall.org" target="_blank" rel="noopener">8th Wall</a> (Niantic Spatial)</div>
   <div id="panel">
     <canvas id="map"></canvas>
+    <input id="device" placeholder="Model telefon (ex. Galaxy S26)" autocomplete="off">
     <button id="start">Start</button>
     <div id="controls" hidden>
       <button id="mark">Marchează P1</button>

@@ -7,9 +7,9 @@ Minimal browser page that runs the 8th Wall engine's SLAM on a phone and shows:
 - the walked trail on a 2D map;
 - simulated points (`P1`, `P2`, …) and the horizontal error when you return to one;
 - an in-place 360° rotation test (maximum and final position drift);
-- an event log that separates **tracking loss** (same coordinate frame) from **coordinate-frame reset** (new frame). Positions from different frames are never compared.
+- an event log that separates **tracking loss**, **position jumps** (logged, frame kept), **confirmed resets** (page reload) and **inferred resets** (hypothesis: pose snaps back to the origin), plus the outcome of each recovery to `NORMAL`. Positions from different frames are never compared; measurements affected by tracking loss are flagged inconclusive.
 
-Session data stays on the phone (`localStorage`, optional JSON export). Reloading the page starts a new coordinate frame.
+Session data stays on the phone (`localStorage`, optional JSON export with fps summary and a manually entered device model). Reloading the page starts a new coordinate frame.
 
 ## Run
 

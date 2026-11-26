@@ -4,6 +4,7 @@ import { createXr8Adapter } from './adapters/xr8.js';
 import { drawMap } from './ui/map.js';
 
 const STORAGE_KEY = 'slam-web-poc.session';
+const DEVICE_KEY = 'slam-web-poc.device';
 const $ = (id) => document.getElementById(id);
 const observations = [];
 const fps = new FpsMeter();
@@ -23,9 +24,9 @@ function render() {
   const c = session.current;
   const r = session.rotation;
   $('stats').textContent = [
-    `tracking: ${c ? c.trackingStatus : '–'} · până la NORMAL: ${session.timeToNormalMs == null ? '–' : (session.timeToNormalMs / 1000).toFixed(1) + ' s'} · ${currentFps.toFixed(0)} fps`,
+    `tracking: ${c ? `${c.trackingStatus} (${c.trackingReason})` : '–'} · până la NORMAL: ${session.timeToNormalMs == null ? '–' : (session.timeToNormalMs / 1000).toFixed(1) + ' s'} · ${currentFps.toFixed(0)} fps`,
     `x ${fmt(c && c.x)} m · z ${fmt(c && c.z)} m · yaw ${fmt(c && c.yaw, 0)}° · cadru ${session.frame}`,
-    r && r.active ? `rotire: ${fmt(Math.abs(r.cumulativeYaw), 0)}° · derivă max ${fmt(r.maxDrift)} m` : '',
+    r && r.active ? `rotire: ${fmt(Math.abs(r.cumulativeYaw), 0)}° · derivă max ${fmt(r.maxDrift)} m${r.affected ? ' · NECONCLUDENT' : ''}` : '',
   ].filter(Boolean).join('\n');
   drawMap($('map'), session);
 }
@@ -49,9 +50,14 @@ function log(text) {
 let lastEvents = saved ? session.events.length - 1 : 0;
 function flushEvents() {
   for (const e of session.events.slice(lastEvents)) {
-    if (e.type === 'tracking-lost') log(`tracking pierdut (cadru ${e.frame} păstrat)`);
-    if (e.type === 'tracking-recovered') log(`tracking revenit după ${(e.durationMs / 1000).toFixed(1)} s (același cadru ${e.frame})`);
-    if (e.type === 'coordinate-reset') log(`RESET sistem de coordonate (${e.reason}): cadru ${e.fromFrame} → ${e.toFrame}`);
+    if (e.type === 'tracking-lost') log(`tracking pierdut (${e.trackingReason})`);
+    if (e.type === 'tracking-recovered') {
+      log(`tracking revenit după ${(e.durationMs / 1000).toFixed(1)} s: ${e.outcome}, deplasare ${fmt(e.displacement)} m, Δyaw ${fmt(e.yawDelta, 0)}°`);
+    }
+    if (e.type === 'position-jump') log(`salt ${fmt(e.distance)} m (${e.trackingStatus}), cadru păstrat`);
+    if (e.type === 'coordinate-reset') {
+      log(`${e.confirmed ? 'RESET confirmat' : 'RESET dedus (ipoteză)'} (${e.reason}): cadru ${e.fromFrame} → ${e.toFrame}`);
+    }
   }
   lastEvents = session.events.length;
 }
@@ -63,14 +69,16 @@ function onPose(pose) {
   flushEvents();
   if (session.rotationTests.length > lastRotationTests) {
     const res = session.rotationTests[session.rotationTests.length - 1];
-    log(`rotire 360° gata: derivă max ${fmt(res.maxDrift)} m, finală ${fmt(res.finalDrift)} m, ${(res.durationMs / 1000).toFixed(0)} s`);
+    log(res.completed
+      ? `rotire 360° gata${res.conclusive ? '' : ' (NECONCLUDENT: tracking pierdut)'}: derivă max ${fmt(res.maxDrift)} m, finală ${fmt(res.finalDrift)} m, ${(res.durationMs / 1000).toFixed(0)} s`
+      : `rotire 360° anulată: ${res.abortedReason}`);
     lastRotationTests = session.rotationTests.length;
   }
 }
 
 $('mark').onclick = () => {
   const p = session.markPoint();
-  if (!p) return log('fără poziție curentă');
+  if (!p) return log('marcare refuzată: tracking-ul nu e NORMAL');
   log(`${p.id} marcat (x ${fmt(p.x)}, z ${fmt(p.z)}, cadru ${p.frame})`);
   renderPoints();
   save();
@@ -79,19 +87,30 @@ $('mark').onclick = () => {
 $('return').onclick = () => {
   const res = session.checkReturn($('point').value);
   if (!res) return log('fără poziție curentă sau punct');
+  const causes = {
+    'tracking-limited': 'tracking LIMITED',
+    'frame-changed': res.resetConfirmed ? 'cadru diferit (reset confirmat)' : 'cadru diferit (reset dedus)',
+    'tracking-lost-between': 'tracking pierdut între marcare și revenire',
+  };
   log(res.comparable
-    ? `revenire ${res.id}: eroare ${fmt(res.error)} m`
-    : `revenire ${res.id}: cadru diferit – necomparabil`);
+    ? `revenire ${res.id}: eroare ${fmt(res.error)} m${res.conclusive ? '' : ` – NECONCLUDENT (${causes[res.cause]})`}`
+    : `revenire ${res.id}: necomparabil – ${causes[res.cause]}`);
   save();
 };
 
 $('rotate').onclick = () => {
-  if (!session.startRotationTest()) return log('fără poziție curentă');
+  if (!session.startRotationTest()) return log('rotire refuzată: tracking-ul nu e NORMAL');
   log('rotire 360° pornită: rotește-te pe loc, fără să faci pași');
 };
 
 $('export').onclick = () => {
-  const data = { session: session.toJSON(), observations, userAgent: navigator.userAgent };
+  const data = {
+    session: session.toJSON(),
+    observations,
+    device: $('device').value.trim() || null,
+    fps: fps.summary(),
+    userAgent: navigator.userAgent,
+  };
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -122,6 +141,8 @@ function waitForXr8() {
 }
 
 $('start').onclick = async () => {
+  localStorage.setItem(DEVICE_KEY, $('device').value.trim());
+  $('device').disabled = true;
   $('start').disabled = true;
   await requestMotionPermission();
   $('start').textContent = 'Se încarcă motorul…';
@@ -135,6 +156,7 @@ $('start').onclick = async () => {
     onError: (e) => log(`eroare: ${e && e.message ? e.message : e}`),
   }).start();
   $('start').hidden = true;
+  $('device').hidden = true;
   $('controls').hidden = false;
   observe('engine-started');
   setInterval(save, 2000);
@@ -144,3 +166,4 @@ $('start').onclick = async () => {
 flushEvents();
 renderPoints();
 render();
+$('device').value = localStorage.getItem(DEVICE_KEY) || '';
