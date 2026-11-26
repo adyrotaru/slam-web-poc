@@ -1,0 +1,9 @@
+{
+  "name": "slam-web-poc",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Generic web SLAM positioning test page (8th Wall engine).",
+  "scripts": { "test": "node --test test/" },
+  "license": "MIT"
+}
